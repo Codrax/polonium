@@ -12,8 +12,9 @@ export class ShortcutsHandler {
     private workspace: Workspace;
     private shortcuts: Shortcuts;
     private doubleTapTimer: QTimer;
-    // edge of an activate shortcut waiting to see if it gets double tapped
-    private pendingActivateEdge: Edge | null = null;
+    // last activate shortcut, kept for the double tap delay so a second tap can swap
+    private pendingSwap: { edge: Edge; origin: Window; target: Window } | null =
+        null;
 
     constructor(
         workspace: Workspace,
@@ -24,9 +25,9 @@ export class ShortcutsHandler {
         this.shortcuts = shortcuts;
         this.doubleTapTimer = doubleTapTimer;
         this.doubleTapTimer.repeat = false;
-        this.doubleTapTimer.triggered.connect(
-            this.flushPendingActivate.bind(this),
-        );
+        this.doubleTapTimer.triggered.connect(() => {
+            this.pendingSwap = null;
+        });
 
         this.shortcuts
             .toggleActiveTiling()
@@ -228,75 +229,59 @@ export class ShortcutsHandler {
         return rootTile.pick(point);
     }
 
-    // single tap activates the window in a direction (after waiting for a possible
-    // second tap), double tap swaps the active window with the window in that direction
+    // a tap activates the window in a direction right away. a second tap in the same
+    // direction within the double tap delay swaps the original window with that window
     activatePressed(edge: Edge) {
+        const pending = this.pendingSwap;
+        this.pendingSwap = null;
+        this.doubleTapTimer.stop();
+        if (
+            pending !== null &&
+            pending.edge === edge &&
+            this.workspace.activeWindow === pending.target
+        ) {
+            console().debug(
+                "double tap, swapping with",
+                pending.target.resourceClass,
+            );
+            ctrl().queueEvent({
+                t: "swapWindows",
+                window: pending.origin,
+                target: pending.target,
+            });
+            // keep focus on the original window, which now sits in the target spot
+            this.workspace.activeWindow = pending.origin;
+            return;
+        }
+        const origin = this.workspace.activeWindow;
+        const target = this.activateInDirection(edge);
         const delay = config().doubleTapDelay;
-        if (delay <= 0) {
-            this.activateInDirection(edge);
-            return;
-        }
-        if (this.pendingActivateEdge === edge) {
-            this.doubleTapTimer.stop();
-            this.pendingActivateEdge = null;
-            this.swapInDirection(edge);
-            return;
-        }
-        // a different direction was pressed, so run the old one right away
-        if (this.pendingActivateEdge !== null) {
-            this.doubleTapTimer.stop();
-            this.flushPendingActivate();
-        }
-        this.pendingActivateEdge = edge;
-        this.doubleTapTimer.interval = delay;
-        this.doubleTapTimer.start();
-    }
-
-    private flushPendingActivate() {
-        const edge = this.pendingActivateEdge;
-        this.pendingActivateEdge = null;
-        if (edge !== null) {
-            this.activateInDirection(edge);
+        if (delay > 0 && origin !== null && target !== null) {
+            this.pendingSwap = { edge, origin, target };
+            this.doubleTapTimer.interval = delay;
+            this.doubleTapTimer.start();
         }
     }
 
-    swapInDirection(edge: Edge) {
-        const window = this.workspace.activeWindow;
-        const currentTile = window?.tile;
-        if (window == null || currentTile == null) return;
-        const targetTile = this.getTileInDirection(currentTile, edge);
-        if (targetTile == null || targetTile.windows.length == 0) return;
-        const target = targetTile.windows[0];
-        if (target === window) return;
-        console().debug("swapInDirection with", target.resourceClass);
-        ctrl().queueEvent({
-            t: "swapWindows",
-            window: window,
-            target: target,
-        });
-    }
-
-    activateInDirection(edge: Edge) {
+    activateInDirection(edge: Edge): Window | null {
         const currentTile = this.workspace.activeWindow?.tile;
-        if (currentTile == null) return;
-        let rootTile = currentTile;
-        while (rootTile.parent != null) {
-            rootTile = rootTile.parent!;
-        }
+        if (currentTile == null) return null;
         const targetTile = this.getTileInDirection(currentTile, edge);
-        if (targetTile == null) return;
+        if (targetTile == null) return null;
         console().debug(
             "activateInDirection geom -",
             targetTile.absoluteGeometry,
         );
-        if (targetTile.windows.length == 0) return;
-        this.workspace.activeWindow = targetTile.windows[0];
+        if (targetTile.windows.length == 0) return null;
+        const target = targetTile.windows[0];
+        this.workspace.activeWindow = target;
         if (config().warpCursor === WarpCursor.OnShortcut) {
             ctrl().queuePostEvent({
                 t: "warpCursor",
-                window: targetTile.windows[0],
+                window: target,
             });
         }
+        return target;
     }
 
     placeInDirection(edge: Edge) {
