@@ -1,8 +1,8 @@
 // border.qml - Animated border drawn around the focused window
 
 import QtQuick;
-import QtQuick.Window;
 import org.kde.kwin;
+import org.kde.plasma.core as PlasmaCore;
 
 Item {
     id: root;
@@ -126,20 +126,31 @@ Item {
         easing.type: Easing.OutQuad;
     }
 
-    Window {
+    // plasma dialog as kwin scripts are not allowed to create plain qml windows
+    PlasmaCore.Dialog {
         id: overlay;
 
         visible: false;
-        color: "transparent";
-        flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint | Qt.BypassWindowManagerHint | Qt.ToolTip;
+        type: PlasmaCore.Dialog.OnScreenDisplay;
+        flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint;
+        location: PlasmaCore.Types.Floating;
+        backgroundHints: PlasmaCore.Dialog.NoBackground;
+        outputOnly: true;
+        hideOnWindowDeactivate: false;
 
         function applyGeometry() {
             const bw = root.borderWidth;
             overlay.x = Math.round(root.targetX - bw);
             overlay.y = Math.round(root.targetY - bw);
-            overlay.width = Math.max(1, Math.round(root.targetWidth + bw * 2));
-            overlay.height = Math.max(1, Math.round(root.targetHeight + bw * 2));
+            frameItem.width = Math.max(1, Math.round(root.targetWidth + bw * 2));
+            frameItem.height = Math.max(1, Math.round(root.targetHeight + bw * 2));
         }
+
+        mainItem: Item {
+            id: frameItem;
+
+            width: 1;
+            height: 1;
 
         Rectangle {
             id: frame;
@@ -150,6 +161,7 @@ Item {
             border.color: root.borderColor;
             radius: root.radius + root.borderWidth;
             antialiasing: true;
+        }
         }
     }
 }

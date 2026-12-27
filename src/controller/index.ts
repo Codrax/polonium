@@ -73,10 +73,18 @@ class Controller {
     // polonium effects: the focus border and the kwin effects polonium can switch on/off.
     // must run after the controller singleton is set, as handlers use controller()
     initializeEffects() {
-        this.borderHandler = new BorderHandler(
-            this.workspace,
-            this.qmlObjects.border,
-        );
+        try {
+            if (this.qmlObjects.border == null) {
+                throw new Error("border.qml failed to load");
+            }
+            this.borderHandler = new BorderHandler(
+                this.workspace,
+                this.qmlObjects.border,
+            );
+        } catch (e) {
+            console().error("focus border unavailable -", e);
+            this.borderHandler = null;
+        }
         const dbus = this.qmlObjects.dbus;
         dbus.setEffect(
             "polonium_smooth_movement",
