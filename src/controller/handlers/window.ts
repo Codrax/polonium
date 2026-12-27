@@ -1,4 +1,4 @@
-import { Window, MaximizeMode, Tile } from "kwin-api";
+import { Window, MaximizeMode, Tile, ClientAreaOption } from "kwin-api";
 import { config, console, controller as ctrl, qt } from "..";
 import { Workspace } from "kwin-api/qml";
 import { DragPolicy, DragRetilePoint } from "../config";
@@ -24,6 +24,11 @@ export class WindowHandler {
     restorePoint: QPoint | null = null;
 
     workspace: Workspace;
+
+    // when the window last finished being dragged or resized by the user,
+    // and recent snap-backs, so an app that keeps insisting on its size isn't fought forever
+    private lastInteractiveEnd: number = 0;
+    private snapTimes: number[] = [];
 
     constructor(window: Window, workspace: Workspace) {
         this.window = window;
@@ -71,6 +76,84 @@ export class WindowHandler {
         );
 
         this.window.tileChanged.connect(this.tileChanged.bind(this));
+        this.window.frameGeometryChanged.connect(
+            this.frameGeometryChanged.bind(this),
+        );
+    }
+
+    // the geometry kwin gives a window in this tile: full padding against the screen
+    // edges, half padding between tiles (kwin's Tile::windowGeometry, not exposed to scripts)
+    private tileWindowGeometry(tile: Tile) {
+        const g = tile.absoluteGeometry;
+        const area = this.workspace.clientArea(
+            ClientAreaOption.MaximizeArea,
+            this.window,
+        );
+        const p = tile.padding;
+        const left = Math.abs(g.x - area.x) <= 1 ? p : p / 2;
+        const top = Math.abs(g.y - area.y) <= 1 ? p : p / 2;
+        const right =
+            Math.abs(g.x + g.width - (area.x + area.width)) <= 1 ? p : p / 2;
+        const bottom =
+            Math.abs(g.y + g.height - (area.y + area.height)) <= 1 ? p : p / 2;
+        return qt().rect(
+            Math.round(g.x + left),
+            Math.round(g.y + top),
+            Math.round(g.width - left - right),
+            Math.round(g.height - top - bottom),
+        );
+    }
+
+    // apps like firefox or gwenview restore their last size right after opening, and kwin
+    // lets a tiled window keep a size it picked itself, leaving it too small for its
+    // tile or covering other windows. put tiled windows back to their tile's size
+    private frameGeometryChanged() {
+        const window = this.window;
+        const tile = window.tile;
+        if (
+            tile == null ||
+            window.deleted ||
+            window.move ||
+            window.resize ||
+            window.fullScreen ||
+            window.minimized ||
+            this.maximized ||
+            !ctrl().isWindowTiled(window)
+        ) {
+            return;
+        }
+        const now = Date.now();
+        // kwin updates the tile from the user's resize right after it ends
+        if (now - this.lastInteractiveEnd < 500) return;
+        const want = this.tileWindowGeometry(tile);
+        const have = window.frameGeometry;
+        if (
+            Math.abs(have.x - want.x) <= 1 &&
+            Math.abs(have.y - want.y) <= 1 &&
+            Math.abs(have.width - want.width) <= 1 &&
+            Math.abs(have.height - want.height) <= 1
+        ) {
+            return;
+        }
+        // the tile is smaller than the app allows, kwin can't fit it anyway
+        if (
+            window.minSize.width > want.width + 1 ||
+            window.minSize.height > want.height + 1
+        ) {
+            return;
+        }
+        this.snapTimes = this.snapTimes.filter((t) => now - t < 2000);
+        if (this.snapTimes.length >= 8) return;
+        this.snapTimes.push(now);
+        console().debug(
+            "putting",
+            window.resourceClass,
+            "back to its tile size from",
+            have.width,
+            "x",
+            have.height,
+        );
+        window.frameGeometry = want;
     }
 
     startTiled(): boolean {
@@ -188,6 +271,7 @@ export class WindowHandler {
         });
     }
     interactiveMoveResizeFinished() {
+        this.lastInteractiveEnd = Date.now();
         if (
             !this.wantsTiled ||
             !this.canBeTiled() ||
