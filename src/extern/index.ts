@@ -14,6 +14,7 @@ export interface QmlApi {
 export interface QmlObjects {
     root: QObject;
     eventTimer: QTimer;
+    doubleTapTimer: QTimer;
     shortcuts: Shortcuts;
     settings: Settings;
     dbus: DBus;

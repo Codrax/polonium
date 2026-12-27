@@ -5,6 +5,10 @@
             {
                 "Email": "vaughanm1@protonmail.com",
                 "Name": "Vaughan Milliman"
+            },
+            {
+                "Name": "Claude (Anthropic) — popup gap & startup fixes",
+                "Email": "noreply@anthropic.com"
             }
         ],
         "Description": "Autotile using KWin 6 features",

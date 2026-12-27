@@ -139,6 +139,7 @@ export class Driver {
             Array.from(this.windowMap, (a) => [a[1], a[0]]),
         );
         const tiledWindows: Set<KwinWindow> = new Set();
+        const rejectedWindows: KwinWindow[] = [];
         for (const [kwinTile, engineTile] of this.tileMap) {
             // set callbacks on tiles that do not have callbacks set
             if (!this.hookedTiles.has(kwinTile)) {
@@ -163,11 +164,31 @@ export class Driver {
                 if (this.untiledWindows.has(kwinWindow)) {
                     this.untiledWindows.delete(kwinWindow);
                 }
-                setTiledProps(kwinWindow);
                 if (kwinWindow.tile !== kwinTile) kwinTile.manage(kwinWindow);
+                // kwin can refuse to tile a window (ex. non-resizable windows),
+                // in which case it must not keep a spot in the layout
+                if (kwinWindow.tile !== kwinTile) {
+                    console().debug(
+                        "kwin refused to tile",
+                        kwinWindow.resourceClass,
+                    );
+                    rejectedWindows.push(kwinWindow);
+                    continue;
+                }
+                setTiledProps(kwinWindow);
                 //setWindowSize(kwinWindow, kwinTile);
                 tiledWindows.add(kwinWindow);
             }
+        }
+        if (rejectedWindows.length > 0) {
+            for (const kwinWindow of rejectedWindows) {
+                this.tilingEngine.removeWindow(this.windowMap.get(kwinWindow)!);
+                this.untiledWindows.add(kwinWindow);
+            }
+            // rebuild without the rejected windows so the layout has no gaps.
+            // terminates as rejected windows are no longer in the engine
+            this.buildLayout(rootTile, display);
+            return;
         }
         // untile windows that aren't tiled
         for (const kwinWindow of this.windowMap.keys()) {
@@ -379,6 +400,35 @@ export class Driver {
         if (this.savedActiveWindow === kwinWindow) {
             this.tilingEngine.windowActivated(window);
         }
+    }
+
+    // swaps the positions of two tiled windows by exchanging their engine windows,
+    // so the engine layout is untouched and this works for every engine
+    swapWindows(kwinWindowA: KwinWindow, kwinWindowB: KwinWindow): boolean {
+        const engineA = this.windowMap.get(kwinWindowA);
+        const engineB = this.windowMap.get(kwinWindowB);
+        if (
+            engineA === undefined ||
+            engineB === undefined ||
+            engineA === engineB ||
+            this.untiledWindows.has(kwinWindowA) ||
+            this.untiledWindows.has(kwinWindowB)
+        ) {
+            return false;
+        }
+        // keep the engine window data matching the kwin window it represents
+        [engineA.id, engineB.id] = [engineB.id, engineA.id];
+        [engineA.name, engineB.name] = [engineB.name, engineA.name];
+        [engineA.minSize, engineB.minSize] = [engineB.minSize, engineA.minSize];
+        this.windowMap.set(kwinWindowA, engineB);
+        this.windowMap.set(kwinWindowB, engineA);
+        if (this.savedActiveWindow !== null) {
+            const active = this.windowMap.get(this.savedActiveWindow);
+            if (active !== undefined) {
+                this.tilingEngine.windowActivated(active);
+            }
+        }
+        return true;
     }
 
     windowActivated(kwinWindow: KwinWindow): boolean {

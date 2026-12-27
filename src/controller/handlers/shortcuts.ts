@@ -4,16 +4,29 @@ import { config, console, controller as ctrl, qt } from "..";
 import { Direction, TilingEngineType } from "../../engine";
 import { Display } from "../event";
 import { Edge, Tile, Window } from "kwin-api";
+import { QTimer } from "kwin-api/qt";
 import { KWinVersion, WarpCursor } from "../config";
 import { WindowHandler } from ".";
 
 export class ShortcutsHandler {
     private workspace: Workspace;
     private shortcuts: Shortcuts;
+    private doubleTapTimer: QTimer;
+    // edge of an activate shortcut waiting to see if it gets double tapped
+    private pendingActivateEdge: Edge | null = null;
 
-    constructor(workspace: Workspace, shortcuts: Shortcuts) {
+    constructor(
+        workspace: Workspace,
+        shortcuts: Shortcuts,
+        doubleTapTimer: QTimer,
+    ) {
         this.workspace = workspace;
         this.shortcuts = shortcuts;
+        this.doubleTapTimer = doubleTapTimer;
+        this.doubleTapTimer.repeat = false;
+        this.doubleTapTimer.triggered.connect(
+            this.flushPendingActivate.bind(this),
+        );
 
         this.shortcuts
             .toggleActiveTiling()
@@ -56,23 +69,17 @@ export class ShortcutsHandler {
         this.shortcuts
             .activateBelow()
             .activated.connect(
-                this.activateInDirection.bind(this, Edge.BottomEdge),
+                this.activatePressed.bind(this, Edge.BottomEdge),
             );
         this.shortcuts
             .activateAbove()
-            .activated.connect(
-                this.activateInDirection.bind(this, Edge.TopEdge),
-            );
+            .activated.connect(this.activatePressed.bind(this, Edge.TopEdge));
         this.shortcuts
             .activateLeft()
-            .activated.connect(
-                this.activateInDirection.bind(this, Edge.LeftEdge),
-            );
+            .activated.connect(this.activatePressed.bind(this, Edge.LeftEdge));
         this.shortcuts
             .activateRight()
-            .activated.connect(
-                this.activateInDirection.bind(this, Edge.RightEdge),
-            );
+            .activated.connect(this.activatePressed.bind(this, Edge.RightEdge));
 
         this.shortcuts
             .placeBelow()
@@ -219,6 +226,54 @@ export class ShortcutsHandler {
             return null;
         }
         return rootTile.pick(point);
+    }
+
+    // single tap activates the window in a direction (after waiting for a possible
+    // second tap), double tap swaps the active window with the window in that direction
+    activatePressed(edge: Edge) {
+        const delay = config().doubleTapDelay;
+        if (delay <= 0) {
+            this.activateInDirection(edge);
+            return;
+        }
+        if (this.pendingActivateEdge === edge) {
+            this.doubleTapTimer.stop();
+            this.pendingActivateEdge = null;
+            this.swapInDirection(edge);
+            return;
+        }
+        // a different direction was pressed, so run the old one right away
+        if (this.pendingActivateEdge !== null) {
+            this.doubleTapTimer.stop();
+            this.flushPendingActivate();
+        }
+        this.pendingActivateEdge = edge;
+        this.doubleTapTimer.interval = delay;
+        this.doubleTapTimer.start();
+    }
+
+    private flushPendingActivate() {
+        const edge = this.pendingActivateEdge;
+        this.pendingActivateEdge = null;
+        if (edge !== null) {
+            this.activateInDirection(edge);
+        }
+    }
+
+    swapInDirection(edge: Edge) {
+        const window = this.workspace.activeWindow;
+        const currentTile = window?.tile;
+        if (window == null || currentTile == null) return;
+        const targetTile = this.getTileInDirection(currentTile, edge);
+        if (targetTile == null || targetTile.windows.length == 0) return;
+        const target = targetTile.windows[0];
+        if (target === window) return;
+        console().debug("swapInDirection with", target.resourceClass);
+        ctrl().queueEvent({
+            t: "swapWindows",
+            window: window,
+            target: target,
+        });
     }
 
     activateInDirection(edge: Edge) {

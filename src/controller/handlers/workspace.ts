@@ -38,6 +38,11 @@ export class WorkspaceHandler {
     windowAdded(window: Window) {
         if (
             config().ignoreWindowClasses.test(window.resourceClass) ||
+            // kwin does not expose the executable name, so match the identifiers
+            // apps report about their process (X11 instance name, class, desktop file)
+            config().ignoreProcesses.test(window.resourceName) ||
+            config().ignoreProcesses.test(window.resourceClass) ||
+            config().ignoreProcesses.test(window.desktopFileName) ||
             config().ignoreWindowCaptions.test(window.caption)
         ) {
             return;

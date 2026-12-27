@@ -25,6 +25,21 @@ export class WindowHandler {
         this.workspace = workspace;
 
         this.wantsTiled = this.startTiled();
+        console().debug(
+            "window props",
+            JSON.stringify({
+                cls: window.resourceClass,
+                caption: window.caption,
+                wantsTiled: this.wantsTiled,
+                normal: window.normalWindow,
+                dialog: window.dialog,
+                transient: window.transient,
+                popup: window.popupWindow,
+                special: window.specialWindow,
+                resizeable: window.resizeable,
+                appletPopup: window.appletPopup,
+            }),
+        );
         // we dont know if it is false but it probably is
         this.maximized = false;
 
@@ -54,10 +69,17 @@ export class WindowHandler {
     }
 
     startTiled(): boolean {
+        // kwin refuses to put non-resizable windows and applet popups into tiles
+        // (Tile::manage returns false), so adding them to the engine would only
+        // reserve an empty space in the layout
         if (
             this.window.specialWindow ||
+            this.window.appletPopup ||
+            !this.window.resizeable ||
             (!config().tilePopups &&
-                (this.window.popupWindow || this.window.transient))
+                (this.window.popupWindow ||
+                    this.window.transient ||
+                    this.window.dialog))
         ) {
             return false;
         }

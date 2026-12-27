@@ -11,6 +11,10 @@ Item {
     Timer {
         id: eventTimer;
     }
+
+    Timer {
+        id: doubleTapTimer;
+    }
     
     Component.onCompleted: {
         const api = {
@@ -23,6 +27,7 @@ Item {
         const qmlObjects = {
             "root": root,
             "eventTimer": eventTimer,
+            "doubleTapTimer": doubleTapTimer,
             "shortcuts": shortcutsLoader.item,
             "settings": settingsLoader.item,
             "dbus": dbusLoader.item,

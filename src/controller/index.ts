@@ -63,8 +63,22 @@ class Controller {
         this.shortcutsHandler = new ShortcutsHandler(
             this.workspace,
             this.qmlObjects.shortcuts,
+            this.qmlObjects.doubleTapTimer,
         );
         this.updateDrivers();
+    }
+
+    // windowAdded only fires for windows created after the script starts,
+    // so register the windows that already exist.
+    // must run after the controller singleton is set, as handlers use controller()
+    registerExistingWindows() {
+        const windows = this.workspace.windows;
+        console().debug("registering", windows.length, "existing window(s)");
+        for (const window of windows) {
+            if (!window.deleted) {
+                this.workspaceHandler.windowAdded(window);
+            }
+        }
     }
 
     queueEvent(ev: Event, forcePush: boolean = false) {
@@ -167,6 +181,8 @@ class Controller {
                     return this.evPlaceWindow(ev.window, ev.tile, ev.direction);
                 case "placeWindowPoint":
                     return this.evPlaceWindowPoint(ev.window, ev.point);
+                case "swapWindows":
+                    return this.evSwapWindows(ev.window, ev.target);
                 case "windowActivated":
                     return this.evWindowActivated(ev.window);
                 case "updateDrivers":
@@ -399,6 +415,23 @@ class Controller {
             window.output = output;
         }
         */
+        return displays;
+    }
+    private evSwapWindows(window: Window, target: Window): Display[] {
+        console().log(
+            "swapping window",
+            window.resourceClass,
+            "with",
+            target.resourceClass,
+        );
+        const displays = [];
+        for (const display of Display.generateWindow(window)) {
+            const driver = this.getDriver(display);
+            if (driver == undefined) continue;
+            if (driver.swapWindows(window, target)) {
+                displays.push(display);
+            }
+        }
         return displays;
     }
     private evWindowActivated(window: Window): Display[] {
@@ -716,6 +749,7 @@ export function initializeController(qmlApi: QmlApi, qmlObjects: QmlObjects) {
         console().error(err);
     }
     controllerObj = new Controller(qmlApi, qmlObjects);
+    controllerObj.registerExistingWindows();
     console().log("controller initialized. Welcome to Polonium!");
 }
 

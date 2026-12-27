@@ -1,5 +1,5 @@
 NAME = polonium
-VERSION = 1.2.2
+VERSION = 1.2.2-fix
 
 PKGFILE = $(NAME).kwinscript
 PKGDIR = pkg

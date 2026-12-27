@@ -134,6 +134,11 @@ interface PlaceWindowEvent {
     tile: Tile;
     direction?: Direction;
 }
+interface SwapWindowsEvent {
+    t: "swapWindows";
+    window: Window;
+    target: Window;
+}
 interface PlaceWindowPointEvent {
     t: "placeWindowPoint";
     window: Window;
@@ -176,6 +181,7 @@ export type Event =
     | UntileWindowEvent
     | PlaceWindowEvent
     | PlaceWindowPointEvent
+    | SwapWindowsEvent
     | WindowActivatedEvent
     | UpdateDriversEvent
     | RebuildDisplaysEvent

@@ -45,6 +45,7 @@ export enum KWinVersion {
 
 export class Config {
     readonly rebuildDelay: number;
+    readonly doubleTapDelay: number;
     readonly tileResizeAmount: number;
     readonly useDBusSaver: boolean;
     readonly warpCursor: WarpCursor;
@@ -68,6 +69,7 @@ export class Config {
 
     readonly rawRegex: boolean;
     readonly ignoreWindowClasses: RegExp;
+    readonly ignoreProcesses: RegExp;
     readonly ignoreWindowCaptions: RegExp;
     readonly untileWindowClasses: RegExp;
     readonly untileWindowCaptions: RegExp;
@@ -79,6 +81,8 @@ export class Config {
         const rc = kwinApi.readConfig;
 
         this.rebuildDelay = rc("RebuildDelay", 10);
+        // double tapping an activate shortcut swaps windows, 0 disables
+        this.doubleTapDelay = rc("DoubleTapDelay", 250);
         this.tileResizeAmount = rc("TileResizeAmount", 10);
         this.useDBusSaver = rc("UseDBusSaver", false);
         this.warpCursor = rc("WarpCursor", WarpCursor.Never);
@@ -164,6 +168,7 @@ export class Config {
         const untileWindowClasses = rc("UntileWindowClasses", "");
         const untileWindowCaptions = rc("UntileWindowCaptions", "");
         this.ignoreWindowClasses = this.buildRegex(ignoreWindowClasses);
+        this.ignoreProcesses = this.buildRegex(rc("IgnoreProcesses", ""));
         this.ignoreWindowCaptions = this.buildRegex(ignoreWindowCaptions);
         this.untileWindowClasses = this.buildRegex(untileWindowClasses);
         this.untileWindowCaptions = this.buildRegex(untileWindowCaptions);
