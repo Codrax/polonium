@@ -5,6 +5,33 @@ import { Borders, WarpCursor } from "../config";
 import { directionFromPoint } from "../../util";
 import { Display } from "../event";
 
+// kwin's own windows (polonium's focus border and settings popup, outlines, osds)
+// must never be managed, whatever the user's ignore lists say
+export function isKWinWindow(window: Window): boolean {
+    return (
+        window.caption === "polonium-focus-border" ||
+        window.resourceClass === "kwin_wayland" ||
+        window.resourceClass === "kwin_x11" ||
+        window.outline ||
+        window.onScreenDisplay ||
+        window.notification
+    );
+}
+
+// whether polonium should leave a window alone completely
+export function isWindowIgnored(window: Window): boolean {
+    return (
+        isKWinWindow(window) ||
+        config().ignoreWindowClasses.test(window.resourceClass) ||
+        // kwin does not expose the executable name, so match the identifiers
+        // apps report about their process (X11 instance name, class, desktop file)
+        config().ignoreProcesses.test(window.resourceName) ||
+        config().ignoreProcesses.test(window.resourceClass) ||
+        config().ignoreProcesses.test(window.desktopFileName) ||
+        config().ignoreWindowCaptions.test(window.caption)
+    );
+}
+
 export class WorkspaceHandler {
     private workspace: Workspace;
     // double buffer activated windows so we know which one was most recently active
@@ -36,27 +63,7 @@ export class WorkspaceHandler {
     }
 
     windowAdded(window: Window) {
-        // kwin's own windows (polonium's focus border and settings popup, outlines, osds)
-        // must never be managed, whatever the user's ignore lists say
-        if (
-            window.caption === "polonium-focus-border" ||
-            window.resourceClass === "kwin_wayland" ||
-            window.resourceClass === "kwin_x11" ||
-            window.outline ||
-            window.onScreenDisplay ||
-            window.notification
-        ) {
-            return;
-        }
-        if (
-            config().ignoreWindowClasses.test(window.resourceClass) ||
-            // kwin does not expose the executable name, so match the identifiers
-            // apps report about their process (X11 instance name, class, desktop file)
-            config().ignoreProcesses.test(window.resourceName) ||
-            config().ignoreProcesses.test(window.resourceClass) ||
-            config().ignoreProcesses.test(window.desktopFileName) ||
-            config().ignoreWindowCaptions.test(window.caption)
-        ) {
+        if (isWindowIgnored(window)) {
             return;
         }
         let tile,

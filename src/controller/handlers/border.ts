@@ -18,20 +18,30 @@ export class BorderHandler {
         this.border = border;
         this.boundUpdate = this.update.bind(this, false);
         this.boundGeometryChanged = this.geometryChanged.bind(this);
-        if (!config().focusBorder) {
-            this.border.hide();
-            return;
-        }
-        this.border.configure(
-            config().focusBorderWidth,
-            config().focusBorderColor,
-            config().focusBorderRadius,
-            config().focusBorderDuration,
-            config().focusBorderAnimate,
-        );
+        // always listen, so the border can be turned on and off from settings at runtime
         this.workspace.windowActivated.connect(this.windowActivated.bind(this));
         this.workspace.currentDesktopChanged.connect(this.boundUpdate);
+        this.reconfigure();
         this.windowActivated(this.workspace.activeWindow);
+    }
+
+    // apply the current focus border settings
+    reconfigure() {
+        if (this.dead) return;
+        try {
+            this.border.configure(
+                config().focusBorderWidth,
+                config().focusBorderColor,
+                config().focusBorderRadius,
+                config().focusBorderDuration,
+                config().focusBorderAnimate,
+            );
+        } catch (e) {
+            this.dead = true;
+            console().warn("focus border stopped -", e);
+            return;
+        }
+        this.update(false);
     }
 
     private windowActivated(window: Window | null) {
@@ -92,7 +102,7 @@ export class BorderHandler {
         if (this.dead) return;
         try {
             const window = this.window;
-            if (!this.shouldShow(window)) {
+            if (!config().focusBorder || !this.shouldShow(window)) {
                 this.border.hide();
                 return;
             }

@@ -88,6 +88,9 @@ Item {
             "c.writeEntry('DisableRoundTile', false);" +
             "c.writeEntry('DisableOutlineTile', true);" +
             "c.writeEntry('DisableRoundMaximize', true);" +
+            // the decoration's own shadow is square and leaves a hole at rounded corners,
+            // so let the effect draw a rounded shadow instead
+            "c.writeEntry('UseNativeDecorationShadows', false);" +
             "c.writeEntry('OutlineThickness', 0);" +
             "c.writeEntry('InactiveOutlineThickness', 0);" +
             "c.writeEntry('SecondOutlineThickness', 0);" +

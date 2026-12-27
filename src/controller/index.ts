@@ -8,7 +8,7 @@ import {
     Display,
 } from "./event";
 import { QmlApi, QmlObjects } from "../extern";
-import { Workspace } from "kwin-api/qml";
+import { KWin, Workspace } from "kwin-api/qml";
 import {
     WorkspaceHandler,
     WindowHandler,
@@ -16,6 +16,7 @@ import {
     SettingsHandler,
     DBusHandler,
     BorderHandler,
+    isWindowIgnored,
 } from "./handlers";
 import { Direction, directionFromPoint, Queue } from "../util";
 import { Console } from "./console";
@@ -85,6 +86,11 @@ class Controller {
             console().error("focus border unavailable -", e);
             this.borderHandler = null;
         }
+        this.applyEffects();
+    }
+
+    // turn the kwin effects polonium manages on/off and set the corner radius
+    private applyEffects() {
         const dbus = this.qmlObjects.dbus;
         dbus.setEffect(
             "polonium_smooth_movement",
@@ -102,6 +108,90 @@ class Controller {
             dbus.applyRoundedCorners(config().focusBorderRadius);
         }
         dbus.setEffect("scale", config().effectOpenAnimation);
+    }
+
+    // re-read the settings and apply them without restarting polonium.
+    // kwin rereads its config and emits options.configChanged when settings are applied
+    reloadConfig() {
+        const old = config();
+        reloadConfigObject();
+        const cfg = config();
+        console().log("settings changed, reloading config");
+        for (const err of cfg.regexErrors) {
+            console().error(err);
+        }
+
+        this.eventTimer.interval = cfg.rebuildDelay;
+        this.borderHandler?.reconfigure();
+        this.applyEffects();
+
+        const engineKeys = [
+            "defaultEngine",
+            "btreeSettings",
+            "halfSettings",
+            "threeColumnSettings",
+            "pillarSettings",
+            "pagerSettings",
+        ] as const;
+        const changed = (keys: readonly string[]) =>
+            keys.some(
+                (k) =>
+                    JSON.stringify((old as any)[k]) !==
+                    JSON.stringify((cfg as any)[k]),
+            );
+        const filterKeys = [
+            "ignoreWindowClasses",
+            "ignoreWindowCaptions",
+            "ignoreProcesses",
+            "untileWindowClasses",
+            "untileWindowCaptions",
+            "tilePopups",
+        ];
+        const regexChanged = filterKeys.some((k) => {
+            const a = (old as any)[k];
+            const b = (cfg as any)[k];
+            return a instanceof RegExp && b instanceof RegExp
+                ? a.source !== b.source
+                : a !== b;
+        });
+
+        // new default engine settings apply to every display
+        if (changed(engineKeys)) {
+            for (const driver of this.drivers.values()) {
+                driver.resetTilingEngine();
+            }
+        }
+
+        // windows that are now ignored are dropped, windows no longer ignored are picked up,
+        // and windows whose untile filters changed are tiled/untiled to match
+        if (regexChanged) {
+            for (const window of this.workspace.windows) {
+                if (window.deleted) continue;
+                const handler = this.windowHandlers.get(window);
+                const ignored = isWindowIgnored(window);
+                if (handler !== undefined && ignored) {
+                    this.queueEvent({
+                        t: "deleteWindow",
+                        window: window,
+                        displays: [...Display.generateWindow(window)],
+                    });
+                } else if (handler === undefined && !ignored) {
+                    this.workspaceHandler.windowAdded(window);
+                } else if (handler !== undefined) {
+                    const wantsTiled = handler.startTiled();
+                    if (wantsTiled !== handler.wantsTiled) {
+                        handler.wantsTiled = wantsTiled;
+                        this.queueEvent({
+                            t: wantsTiled ? "tileWindow" : "untileWindow",
+                            window: window,
+                        });
+                    }
+                }
+            }
+        }
+
+        // rebuild so border/keep below/gap changes apply to tiled windows
+        this.queueEvent({ t: "rebuildDisplays" });
     }
 
     // windowAdded only fires for windows created after the script starts,
@@ -776,8 +866,10 @@ let controllerObj: Controller;
 let consoleObj: Console;
 let configObj: Config;
 let qtObject: Qt;
+let kwinApiObj: KWin;
 
 export function initializeController(qmlApi: QmlApi, qmlObjects: QmlObjects) {
+    kwinApiObj = qmlApi.kwin;
     configObj = new Config(qmlApi.kwin);
     consoleObj = new Console(qmlApi.console);
     qtObject = qmlApi.qt;
@@ -788,11 +880,18 @@ export function initializeController(qmlApi: QmlApi, qmlObjects: QmlObjects) {
     controllerObj = new Controller(qmlApi, qmlObjects);
     controllerObj.registerExistingWindows();
     controllerObj.initializeEffects();
+    // apply settings live when the user presses apply in polonium's settings
+    qmlApi.options.configChanged.connect(() => controllerObj.reloadConfig());
     console().log("controller initialized. Welcome to Polonium!");
 }
 
 // controller should exist at all points other than right after initialization
 // also it creates everything that would call this, so logically it should exist(?)
+// re-read the config from kwin (after kwin reparsed its config file)
+function reloadConfigObject() {
+    configObj = new Config(kwinApiObj);
+}
+
 export function controller(): Controller {
     return controllerObj;
 }
