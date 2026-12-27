@@ -15,6 +15,8 @@ export class ShortcutsHandler {
     // last activate shortcut, kept for the double tap delay so a second tap can swap
     private pendingSwap: { edge: Edge; origin: Window; target: Window } | null =
         null;
+    // last activate shortcut pressed on a floating window, so a second tap can tile it
+    private pendingTile: { edge: Edge; window: Window } | null = null;
 
     constructor(
         workspace: Workspace,
@@ -27,6 +29,7 @@ export class ShortcutsHandler {
         this.doubleTapTimer.repeat = false;
         this.doubleTapTimer.triggered.connect(() => {
             this.pendingSwap = null;
+            this.pendingTile = null;
         });
 
         this.shortcuts
@@ -233,8 +236,38 @@ export class ShortcutsHandler {
     // direction within the double tap delay swaps the original window with that window
     activatePressed(edge: Edge) {
         const pending = this.pendingSwap;
+        const pendingTile = this.pendingTile;
         this.pendingSwap = null;
+        this.pendingTile = null;
         this.doubleTapTimer.stop();
+        const active = this.workspace.activeWindow;
+        // double tap on a floating window tiles it
+        if (
+            pendingTile !== null &&
+            pendingTile.edge === edge &&
+            active === pendingTile.window
+        ) {
+            const handler = ctrl().getWindowHandler(active);
+            if (handler !== undefined && !ctrl().isWindowTiled(active)) {
+                console().debug("double tap, tiling", active.resourceClass);
+                handler.wantsTiled = true;
+                ctrl().queueEvent({ t: "tileWindow", window: active });
+            }
+            return;
+        }
+        const delay = config().doubleTapDelay;
+        // first tap on a floating window: it has no tile to move from, so just wait for a
+        // second tap
+        if (
+            delay > 0 &&
+            ctrl().isWindowShown(active) &&
+            ctrl().isWindowTiled(active) === false
+        ) {
+            this.pendingTile = { edge, window: active };
+            this.doubleTapTimer.interval = delay;
+            this.doubleTapTimer.start();
+            return;
+        }
         if (
             pending !== null &&
             pending.edge === edge &&
@@ -255,7 +288,6 @@ export class ShortcutsHandler {
         }
         const origin = this.workspace.activeWindow;
         const target = this.activateInDirection(edge);
-        const delay = config().doubleTapDelay;
         if (delay > 0 && origin !== null && target !== null) {
             this.pendingSwap = { edge, origin, target };
             this.doubleTapTimer.interval = delay;

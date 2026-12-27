@@ -164,10 +164,15 @@ export class Driver {
                 if (this.untiledWindows.has(kwinWindow)) {
                     this.untiledWindows.delete(kwinWindow);
                 }
-                if (kwinWindow.tile !== kwinTile) kwinTile.manage(kwinWindow);
                 // kwin can refuse to tile a window (ex. non-resizable windows),
-                // in which case it must not keep a spot in the layout
-                if (kwinWindow.tile !== kwinTile) {
+                // in which case it must not keep a spot in the layout.
+                // use manage's answer: on a desktop that isn't current kwin keeps the
+                // window in the tile but only sets window.tile once that desktop is shown
+                const accepted =
+                    kwinWindow.tile === kwinTile ||
+                    (kwinTile.manage(kwinWindow) as unknown as boolean) !==
+                        false;
+                if (!accepted) {
                     console().debug(
                         "kwin refused to tile",
                         kwinWindow.resourceClass,
