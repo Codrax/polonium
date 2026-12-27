@@ -1,5 +1,5 @@
 import { Workspace, KWin, ShortcutHandler, DBusCall } from "kwin-api/qml";
-import { Activity, Options, Output, VirtualDesktop } from "kwin-api";
+import { Activity, Options, Output, VirtualDesktop, Window } from "kwin-api";
 import { QTimer, Console, Signal, QObject, Qt } from "kwin-api/qt";
 import { TilingEngineType } from "../engine";
 
@@ -81,6 +81,7 @@ export interface DBus extends QObject {
     resetSettings(): DBusCall;
     moveMouseToFocus(): void;
     setEffect(name: string, enabled: boolean): void;
+    applyRoundedCorners(radius: number): void;
 }
 
 export interface FocusBorder extends QObject {
@@ -98,5 +99,6 @@ export interface FocusBorder extends QObject {
         height: number,
         glide: boolean,
     ): void;
+    track(window: Window | null, glide: boolean): void;
     hide(): void;
 }

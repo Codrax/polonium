@@ -36,6 +36,18 @@ export class WorkspaceHandler {
     }
 
     windowAdded(window: Window) {
+        // kwin's own windows (polonium's focus border and settings popup, outlines, osds)
+        // must never be managed, whatever the user's ignore lists say
+        if (
+            window.caption === "polonium-focus-border" ||
+            window.resourceClass === "kwin_wayland" ||
+            window.resourceClass === "kwin_x11" ||
+            window.outline ||
+            window.onScreenDisplay ||
+            window.notification
+        ) {
+            return;
+        }
         if (
             config().ignoreWindowClasses.test(window.resourceClass) ||
             // kwin does not expose the executable name, so match the identifiers

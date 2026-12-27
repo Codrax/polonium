@@ -98,6 +98,9 @@ class Controller {
             "kwin4_effect_shapecorners",
             config().effectRoundedCorners,
         );
+        if (config().effectRoundedCorners) {
+            dbus.applyRoundedCorners(config().focusBorderRadius);
+        }
         dbus.setEffect("scale", config().effectOpenAnimation);
     }
 

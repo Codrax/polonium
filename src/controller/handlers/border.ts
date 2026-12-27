@@ -2,13 +2,14 @@
 
 import { Workspace } from "kwin-api/qml";
 import { Window } from "kwin-api";
-import { config, controller as ctrl } from "..";
+import { config, console, controller as ctrl } from "..";
 import { FocusBorder } from "../../extern";
 
 export class BorderHandler {
     private workspace: Workspace;
     private border: FocusBorder;
     private window: Window | null = null;
+    private dead: boolean = false;
     private boundUpdate: () => void;
     private boundGeometryChanged: () => void;
 
@@ -88,18 +89,19 @@ export class BorderHandler {
     }
 
     private update(glide: boolean) {
-        const window = this.window;
-        if (!this.shouldShow(window)) {
-            this.border.hide();
-            return;
+        if (this.dead) return;
+        try {
+            const window = this.window;
+            if (!this.shouldShow(window)) {
+                this.border.hide();
+                return;
+            }
+            this.border.track(window, glide);
+        } catch (e) {
+            // the border qml object is gone (ex. this is a leftover instance after
+            // polonium was turned off), stop touching it
+            this.dead = true;
+            console().warn("focus border stopped -", e);
         }
-        const geometry = window.frameGeometry;
-        this.border.moveTo(
-            geometry.x,
-            geometry.y,
-            geometry.width,
-            geometry.height,
-            glide,
-        );
     }
 }

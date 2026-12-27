@@ -1092,7 +1092,7 @@
          <item row="5" column="0">
           <widget class="QLabel" name="FocusBorderRadiusLabel">
            <property name="text">
-            <string>Corner Radius</string>
+            <string>Corner Radius (windows and border)</string>
            </property>
           </widget>
          </item>
@@ -1188,7 +1188,7 @@
          <item row="10" column="1">
           <widget class="QCheckBox" name="kcfg_EffectRoundedCorners">
            <property name="toolTip">
-            <string>Rounded window corners, set the radius in the effect settings to match the border</string>
+            <string>Rounded window corners, using the Corner Radius above</string>
            </property>
            <property name="text">
             <string/>

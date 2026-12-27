@@ -75,4 +75,44 @@ Item {
         dbusInterface: "org.kde.kwin.Effects";
         method: "unloadEffect";
     }
+
+    // polonium effects owns the window corner radius: write it into the rounded corners
+    // effect's config through plasma's scripting api (kwin scripts can't write config),
+    // then reload the effect
+    function applyRoundedCorners(radius) {
+        const r = Math.max(0, Math.round(radius));
+        roundedCornersConfigObj.arguments = [
+            "var c = ConfigFile('kwinrc', 'Round-Corners');" +
+            "c.writeEntry('Size', " + r + ");" +
+            "c.writeEntry('InactiveCornerRadius', " + r + ");" +
+            "c.writeEntry('DisableRoundTile', false);" +
+            "c.writeEntry('DisableOutlineTile', true);" +
+            "c.writeEntry('DisableRoundMaximize', true);" +
+            "c.writeEntry('OutlineThickness', 0);" +
+            "c.writeEntry('InactiveOutlineThickness', 0);" +
+            "c.writeEntry('SecondOutlineThickness', 0);" +
+            "c.writeEntry('InactiveSecondOutlineThickness', 0);"
+        ];
+        roundedCornersConfigObj.call();
+    }
+    DBusCall {
+        id: roundedCornersConfigObj;
+
+        service: "org.kde.plasmashell";
+        path: "/PlasmaShell";
+        dbusInterface: "org.kde.PlasmaShell";
+        method: "evaluateScript";
+
+        onFinished: reconfigureRoundedCornersObj.call();
+        onFailed: reconfigureRoundedCornersObj.call();
+    }
+    DBusCall {
+        id: reconfigureRoundedCornersObj;
+
+        service: "org.kde.KWin";
+        path: "/Effects";
+        dbusInterface: "org.kde.kwin.Effects";
+        method: "reconfigureEffect";
+        arguments: ["kwin4_effect_shapecorners"];
+    }
 }
