@@ -46,6 +46,17 @@ export enum KWinVersion {
 export class Config {
     readonly rebuildDelay: number;
     readonly doubleTapDelay: number;
+
+    // polonium effects
+    readonly focusBorder: boolean;
+    readonly focusBorderAnimate: boolean;
+    readonly focusBorderWidth: number;
+    readonly focusBorderColor: unknown;
+    readonly focusBorderRadius: number;
+    readonly focusBorderDuration: number;
+    readonly effectSmoothMovement: boolean;
+    readonly effectRoundedCorners: boolean;
+    readonly effectOpenAnimation: boolean;
     readonly tileResizeAmount: number;
     readonly useDBusSaver: boolean;
     readonly warpCursor: WarpCursor;
@@ -83,6 +94,16 @@ export class Config {
         this.rebuildDelay = rc("RebuildDelay", 10);
         // double tapping an activate shortcut swaps windows, 0 disables
         this.doubleTapDelay = rc("DoubleTapDelay", 250);
+
+        this.focusBorder = rc("FocusBorder", true);
+        this.focusBorderAnimate = rc("FocusBorderAnimate", true);
+        this.focusBorderWidth = rc("FocusBorderWidth", 3);
+        this.focusBorderColor = rc("FocusBorderColor", "#3daee9");
+        this.focusBorderRadius = rc("FocusBorderRadius", 10);
+        this.focusBorderDuration = rc("FocusBorderDuration", 250);
+        this.effectSmoothMovement = rc("EffectSmoothMovement", true);
+        this.effectRoundedCorners = rc("EffectRoundedCorners", true);
+        this.effectOpenAnimation = rc("EffectOpenAnimation", true);
         this.tileResizeAmount = rc("TileResizeAmount", 10);
         this.useDBusSaver = rc("UseDBusSaver", false);
         this.warpCursor = rc("WarpCursor", WarpCursor.Never);

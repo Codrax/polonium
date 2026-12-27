@@ -18,6 +18,7 @@ export interface QmlObjects {
     shortcuts: Shortcuts;
     settings: Settings;
     dbus: DBus;
+    border: FocusBorder;
 }
 
 export interface Shortcuts {
@@ -79,4 +80,23 @@ export interface DBus extends QObject {
     setSettings(): DBusCall;
     resetSettings(): DBusCall;
     moveMouseToFocus(): void;
+    setEffect(name: string, enabled: boolean): void;
+}
+
+export interface FocusBorder extends QObject {
+    configure(
+        borderWidth: number,
+        borderColor: unknown,
+        radius: number,
+        duration: number,
+        animate: boolean,
+    ): void;
+    moveTo(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        glide: boolean,
+    ): void;
+    hide(): void;
 }

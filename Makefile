@@ -9,6 +9,7 @@ XDG_CONFIG_HOME ?= $(HOME)/.config
 XDG_DATA_HOME ?= $(HOME)/.local/share
 
 .NOTPARALLEL: all
+.PHONY: effects docs
 
 all: build install cleanall
 
@@ -69,6 +70,10 @@ dbus:
 	sed -i 's|^ExecStart=polonium-saver$$|ExecStart=$(CARGO_HOME)/bin/polonium-saver|' $(XDG_CONFIG_HOME)/systemd/user/polonium-saver.service
 	install -m 644 -D -t $(XDG_DATA_HOME)/dbus-1/services dbus-saver/xyz.vaughanm.polonium.service
 	sed -i 's|^Exec=polonium-saver$$|Exec=$(CARGO_HOME)/bin/polonium-saver|' $(XDG_DATA_HOME)/dbus-1/services/xyz.vaughanm.polonium.service
+
+effects:
+	kpackagetool6 -t KWin/Effect -u effects/smooth-movement \
+		|| kpackagetool6 -t KWin/Effect -i effects/smooth-movement
 
 dbus-build:
 	cd dbus-saver && cargo build --release

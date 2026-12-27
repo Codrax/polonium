@@ -15,6 +15,7 @@ import {
     ShortcutsHandler,
     SettingsHandler,
     DBusHandler,
+    BorderHandler,
 } from "./handlers";
 import { Direction, directionFromPoint, Queue } from "../util";
 import { Console } from "./console";
@@ -39,6 +40,7 @@ class Controller {
     private previousDisplays: Map<Window, Display[]> = new Map();
     private workspaceHandler: WorkspaceHandler;
     private shortcutsHandler: ShortcutsHandler;
+    private borderHandler: BorderHandler | null = null;
     private settingsHandler: SettingsHandler;
     private dbusHandler: DBusHandler | null = null;
     private moveMouseToFocusFn: () => void;
@@ -66,6 +68,29 @@ class Controller {
             this.qmlObjects.doubleTapTimer,
         );
         this.updateDrivers();
+    }
+
+    // polonium effects: the focus border and the kwin effects polonium can switch on/off.
+    // must run after the controller singleton is set, as handlers use controller()
+    initializeEffects() {
+        this.borderHandler = new BorderHandler(
+            this.workspace,
+            this.qmlObjects.border,
+        );
+        const dbus = this.qmlObjects.dbus;
+        dbus.setEffect(
+            "polonium_smooth_movement",
+            config().effectSmoothMovement,
+        );
+        // polonium smooth movement is a fork of geometry change, never run both
+        if (config().effectSmoothMovement) {
+            dbus.setEffect("kwin4_effect_geometry_change", false);
+        }
+        dbus.setEffect(
+            "kwin4_effect_shapecorners",
+            config().effectRoundedCorners,
+        );
+        dbus.setEffect("scale", config().effectOpenAnimation);
     }
 
     // windowAdded only fires for windows created after the script starts,
@@ -152,6 +177,7 @@ class Controller {
             console().error("ran into error during ev handling -", e);
         } finally {
             this.processingEvents = false;
+            this.borderHandler?.refresh();
         }
     }
 
@@ -750,6 +776,7 @@ export function initializeController(qmlApi: QmlApi, qmlObjects: QmlObjects) {
     }
     controllerObj = new Controller(qmlApi, qmlObjects);
     controllerObj.registerExistingWindows();
+    controllerObj.initializeEffects();
     console().log("controller initialized. Welcome to Polonium!");
 }
 

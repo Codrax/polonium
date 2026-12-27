@@ -52,4 +52,27 @@ Item {
         method: "invokeShortcut";
         arguments: ["MoveMouseToFocus"];
     }
+
+    // turn a kwin effect on or off for this session
+    function setEffect(name, enabled) {
+        const call = enabled ? loadEffectObj : unloadEffectObj;
+        call.arguments = [name];
+        call.call();
+    }
+    DBusCall {
+        id: loadEffectObj;
+
+        service: "org.kde.KWin";
+        path: "/Effects";
+        dbusInterface: "org.kde.kwin.Effects";
+        method: "loadEffect";
+    }
+    DBusCall {
+        id: unloadEffectObj;
+
+        service: "org.kde.KWin";
+        path: "/Effects";
+        dbusInterface: "org.kde.kwin.Effects";
+        method: "unloadEffect";
+    }
 }
