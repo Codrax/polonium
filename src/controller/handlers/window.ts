@@ -17,6 +17,11 @@ export class WindowHandler {
     wantsTiled: boolean;
     maximized: boolean;
     wasTiledBeforeMove: boolean = false;
+    /**
+     * Center of the tile the window was in before it was minimized, maximized or fullscreened,
+     * so it can be put back in the same spot when restored
+     */
+    restorePoint: QPoint | null = null;
 
     workspace: Workspace;
 
@@ -111,21 +116,7 @@ export class WindowHandler {
             "fullscreen changed on window",
             this.window.resourceClass,
         );
-        if (!this.canBeTiled() && ctrl().isWindowTiled(this.window)) {
-            ctrl().queueEvent({
-                t: "untileWindow",
-                window: this.window,
-            });
-        } else if (
-            this.canBeTiled() &&
-            !ctrl().isWindowTiled(this.window) &&
-            this.wantsTiled
-        ) {
-            ctrl().queueEvent({
-                t: "tileWindow",
-                window: this.window,
-            });
-        }
+        this.updateTiling();
         if (this.window.fullScreen) {
             // toggle fullscreen because this works for whatever reason
             ctrl().queuePostEvent({
@@ -154,21 +145,7 @@ export class WindowHandler {
             "minimized changed on window",
             this.window.resourceClass,
         );
-        if (!this.canBeTiled() && ctrl().isWindowTiled(this.window)) {
-            ctrl().queueEvent({
-                t: "untileWindow",
-                window: this.window,
-            });
-        } else if (
-            this.canBeTiled() &&
-            !ctrl().isWindowTiled(this.window) &&
-            this.wantsTiled
-        ) {
-            ctrl().queueEvent({
-                t: "tileWindow",
-                window: this.window,
-            });
-        }
+        this.updateTiling();
     }
     maximizedChanged(state: MaximizeMode) {
         console().debug(
@@ -176,21 +153,7 @@ export class WindowHandler {
             this.window.resourceClass,
         );
         this.maximized = state !== MaximizeMode.MaximizeRestore;
-        if (!this.canBeTiled() && ctrl().isWindowTiled(this.window)) {
-            ctrl().queueEvent({
-                t: "untileWindow",
-                window: this.window,
-            });
-        } else if (
-            this.canBeTiled() &&
-            !ctrl().isWindowTiled(this.window) &&
-            this.wantsTiled
-        ) {
-            ctrl().queueEvent({
-                t: "tileWindow",
-                window: this.window,
-            });
-        }
+        this.updateTiling();
     }
 
     // multiple step move resize -
@@ -262,6 +225,50 @@ export class WindowHandler {
                     this.workspace.cursorPos,
                 ),
             });
+        }
+    }
+
+    // untile the window when it is minimized/maximized/fullscreened and retile it when it is
+    // restored, putting it back where it was if possible
+    private updateTiling() {
+        if (!this.canBeTiled() && ctrl().isWindowTiled(this.window)) {
+            const tile = this.window.tile;
+            this.restorePoint =
+                tile != null
+                    ? qt().point(
+                          Math.floor(
+                              tile.absoluteGeometry.x +
+                                  tile.absoluteGeometry.width / 2,
+                          ),
+                          Math.floor(
+                              tile.absoluteGeometry.y +
+                                  tile.absoluteGeometry.height / 2,
+                          ),
+                      )
+                    : null;
+            ctrl().queueEvent({
+                t: "untileWindow",
+                window: this.window,
+            });
+        } else if (
+            this.canBeTiled() &&
+            !ctrl().isWindowTiled(this.window) &&
+            this.wantsTiled
+        ) {
+            const point = this.restorePoint;
+            this.restorePoint = null;
+            if (point !== null) {
+                ctrl().queueEvent({
+                    t: "placeWindowPoint",
+                    window: this.window,
+                    point: point,
+                });
+            } else {
+                ctrl().queueEvent({
+                    t: "tileWindow",
+                    window: this.window,
+                });
+            }
         }
     }
 
