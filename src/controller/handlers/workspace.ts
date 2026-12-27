@@ -1,5 +1,5 @@
 import { Workspace } from "kwin-api/qml";
-import { config, controller as ctrl } from "..";
+import { config, controller as ctrl, qt } from "..";
 import { Window } from "kwin-api";
 import { Borders, WarpCursor } from "../config";
 import { directionFromPoint } from "../../util";
@@ -84,6 +84,22 @@ export class WorkspaceHandler {
     }
 
     windowRemoved(window: Window) {
+        // when the focused tiled window closes, focus its neighbour once the layout is
+        // rebuilt instead of leaving focus to kwin (which may pick a hidden window or none)
+        const wasActive =
+            this.currentActivated === window ||
+            (this.currentActivated === null &&
+                this.previousActivated === window);
+        if (wasActive && ctrl().isWindowTiled(window)) {
+            const g = window.frameGeometry;
+            ctrl().queuePostEvent({
+                t: "focusNear",
+                point: qt().point(
+                    Math.floor(g.x + g.width / 2),
+                    Math.floor(g.y + g.height / 2),
+                ),
+            });
+        }
         ctrl().queueEvent({
             t: "deleteWindow",
             window: window,

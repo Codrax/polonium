@@ -97,7 +97,7 @@ Item {
 
         name: "PoloniumActivateAbove";
         text: "Polonium: Activate Above";
-        sequence: "Meta+K";
+        sequence: "Meta+Up";
     }
 
     function activateBelow() {
@@ -108,7 +108,7 @@ Item {
 
         name: "PoloniumActivateBelow";
         text: "Polonium: Activate Below";
-        sequence: "Meta+J";
+        sequence: "Meta+Down";
     }
 
     function activateLeft() {
@@ -119,7 +119,7 @@ Item {
 
         name: "PoloniumActivateLeft";
         text: "Polonium: Activate Left";
-        sequence: "Meta+H";
+        sequence: "Meta+Left";
     }
 
     function activateRight() {
@@ -130,7 +130,7 @@ Item {
 
         name: "PoloniumActivateRight";
         text: "Polonium: Activate Right";
-        sequence: "Meta+L";
+        sequence: "Meta+Right";
     }
 
     function placeAbove() {
@@ -141,7 +141,7 @@ Item {
 
         name: "PoloniumPlaceAbove";
         text: "Polonium: Place Window Above";
-        sequence: "Meta+Shift+K";
+        sequence: "";
     }
 
     function placeBelow() {
@@ -152,7 +152,7 @@ Item {
 
         name: "PoloniumPlaceBelow";
         text: "Polonium: Place Window Below";
-        sequence: "Meta+Shift+J";
+        sequence: "";
     }
 
     function placeLeft() {
@@ -163,7 +163,7 @@ Item {
 
         name: "PoloniumPlaceLeft";
         text: "Polonium: Place Window Left";
-        sequence: "Meta+Shift+H";
+        sequence: "";
     }
 
     function placeRight() {
@@ -174,7 +174,7 @@ Item {
 
         name: "PoloniumPlaceRight";
         text: "Polonium: Place Window Right";
-        sequence: "Meta+Shift+L";
+        sequence: "";
     }
 
     function resizeUp() {
@@ -185,7 +185,7 @@ Item {
 
         name: "PoloniumResizeUp";
         text: "Polonium: Resize Tile Up";
-        sequence: "Meta+Ctrl+K";
+        sequence: "Meta+Alt+Up";
     }
 
     function resizeDown() {
@@ -196,7 +196,7 @@ Item {
 
         name: "PoloniumResizeDown";
         text: "Polonium: Resize Tile Down";
-        sequence: "Meta+Ctrl+J";
+        sequence: "Meta+Alt+Down";
     }
 
     function resizeLeft() {
@@ -207,7 +207,7 @@ Item {
 
         name: "PoloniumResizeLeft";
         text: "Polonium: Resize Tile Left";
-        sequence: "Meta+Ctrl+H";
+        sequence: "Meta+Alt+Left";
     }
 
     function resizeRight() {
@@ -218,7 +218,7 @@ Item {
 
         name: "PoloniumResizeRight";
         text: "Polonium: Resize Tile Right";
-        sequence: "Meta+Ctrl+L";
+        sequence: "Meta+Alt+Right";
     }
 
     function toggleSettingsMenu() {

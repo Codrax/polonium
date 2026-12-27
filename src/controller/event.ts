@@ -206,6 +206,11 @@ interface WarpCursorEvent {
     t: "warpCursor";
     window: Window;
 }
+// after a tiled window closes, focus the window that now covers (or is nearest to) its spot
+interface FocusNearEvent {
+    t: "focusNear";
+    point: QPoint;
+}
 interface RefreshSettingsMenuEvent {
     t: "refreshSettingsMenu";
     display: Display;
@@ -215,6 +220,7 @@ export type PostEvent =
     | SetWindowPropertiesEvent
     | ToggleSettingsMenuEvent
     | WarpCursorEvent
+    | FocusNearEvent
     | RefreshSettingsMenuEvent;
 
 function eventsAreSame(ev1: GenericEvent, ev2: GenericEvent): boolean {

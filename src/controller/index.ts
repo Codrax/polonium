@@ -726,6 +726,14 @@ class Controller {
                 );
                 return;
             }
+            case "focusNear": {
+                const target = this.findWindowNear(ev.point);
+                if (target !== null) {
+                    console().log("focusing neighbour", target.resourceClass);
+                    this.workspace.activeWindow = target;
+                }
+                return;
+            }
             case "warpCursor": {
                 if (!this.windowExists(ev.window)) {
                     break;
@@ -829,6 +837,60 @@ class Controller {
             console().error("driver was still not found for id", id);
         }
         return driver;
+    }
+
+    // a window polonium manages that the user can see right now
+    isWindowShown(window: Window | null | undefined): window is Window {
+        if (
+            !this.windowExists(window) ||
+            window === null ||
+            window === undefined
+        ) {
+            return false;
+        }
+        if (window.minimized || window.deleted) return false;
+        if (!this.windowHandlers.has(window)) return false;
+        const desktops = window.desktops;
+        return (
+            desktops.length === 0 ||
+            desktops.includes(this.workspace.currentDesktop)
+        );
+    }
+
+    // the shown tiled window containing the point, otherwise the nearest one
+    findWindowNear(point: QPoint): Window | null {
+        let best: Window | null = null;
+        let bestDistance = Infinity;
+        for (const window of this.workspace.windows) {
+            if (!this.isWindowShown(window) || !this.isWindowTiled(window)) {
+                continue;
+            }
+            const g = window.frameGeometry;
+            if (rectContainsPoint(g, point)) {
+                return window;
+            }
+            const dx = g.x + g.width / 2 - point.x;
+            const dy = g.y + g.height / 2 - point.y;
+            const distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = window;
+            }
+        }
+        return best;
+    }
+
+    // the most recently used shown window, preferring tiled ones
+    findFirstShownWindow(): Window | null {
+        const order = this.workspace.stackingOrder;
+        let fallback: Window | null = null;
+        for (let i = order.length - 1; i >= 0; i -= 1) {
+            const window = order[i];
+            if (!this.isWindowShown(window)) continue;
+            if (this.isWindowTiled(window)) return window;
+            if (fallback === null) fallback = window;
+        }
+        return fallback;
     }
 
     getWindowHandler(window: Window): WindowHandler | undefined {

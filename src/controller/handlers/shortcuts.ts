@@ -264,6 +264,18 @@ export class ShortcutsHandler {
     }
 
     activateInDirection(edge: Edge): Window | null {
+        // nothing usable is focused: focus the first visible window instead
+        if (!ctrl().isWindowShown(this.workspace.activeWindow)) {
+            const first = ctrl().findFirstShownWindow();
+            if (first !== null) {
+                this.workspace.activeWindow = first;
+                if (config().warpCursor === WarpCursor.OnShortcut) {
+                    ctrl().queuePostEvent({ t: "warpCursor", window: first });
+                }
+            }
+            // no origin window, so this tap can't start a double-tap swap
+            return null;
+        }
         const currentTile = this.workspace.activeWindow?.tile;
         if (currentTile == null) return null;
         const targetTile = this.getTileInDirection(currentTile, edge);
